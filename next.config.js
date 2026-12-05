@@ -25,7 +25,14 @@ const nextConfig = {
   // 启用instrumentation功能
   // Next.js 15中不再需要experimental配置，instrumentation功能已默认启用
   
-  webpack: (config) => {
+  webpack: (config, { dev }) => {
+  // CI 低内存构建（CI_BUILD_LITE=1，仅 Dockerfile 构建阶段设置）：关闭 webpack 缓存与压缩，
+  // 压缩改由独立 esbuild 进程完成（npm run build:minify），两阶段内存峰值不叠加。
+  if (process.env.CI_BUILD_LITE === '1' && !dev) {
+    config.cache = false;
+    config.optimization.minimize = false;
+  }
+
     config.resolve.fallback = {
       ...config.resolve.fallback,
       net: false,

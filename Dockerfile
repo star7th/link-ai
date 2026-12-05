@@ -30,8 +30,9 @@ RUN mkdir -p /app/prisma/template && \
       echo "已创建空的数据库模板文件"; \
     fi
 
-# 构建应用
-RUN npm run build
+# 构建应用（CI 低内存分阶段构建：先关压缩构建，再由独立 esbuild 进程压缩；峰值内存两阶段不叠加）
+ENV CI_BUILD_LITE=1
+RUN NODE_OPTIONS="--max-old-space-size=512" npm run build && npm run build:minify
 
 # 检查并确保Prisma客户端正确包含在构建产物中
 RUN echo "检查standalone目录中的Prisma客户端..." && \
