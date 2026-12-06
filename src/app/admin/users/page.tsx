@@ -14,6 +14,9 @@ interface User {
   email: string | null;
   isAdmin: boolean;
   status: string;
+  quotaTokenLimit: number | null;
+  quotaRequestLimit: number | null;
+  quotaPeriod: string;
   createdAt: string;
   _count: { tokens: number };
 }
@@ -32,7 +35,19 @@ interface CreateUserForm {
   name: string;
   email: string;
   isAdmin: boolean;
+  quotaTokenLimit: string;
+  quotaRequestLimit: string;
+  quotaPeriod: string;
 }
+
+const quotaPeriodOptions = [
+  { value: "monthly", label: "按月" },
+  { value: "weekly", label: "按周" },
+  { value: "daily", label: "按天" },
+];
+
+const quotaPeriodSelectClass =
+  "h-10 rounded-md border border-primary/20 dark:border-primary/30 bg-light-input dark:bg-dark-input px-3 py-2 text-sm text-light-text-primary dark:text-dark-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30";
 
 function CreateUserModal({
   isOpen,
@@ -49,6 +64,9 @@ function CreateUserModal({
     name: "",
     email: "",
     isAdmin: false,
+    quotaTokenLimit: "",
+    quotaRequestLimit: "",
+    quotaPeriod: "monthly",
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -85,7 +103,7 @@ function CreateUserModal({
         const data = await res.json();
         throw new Error(data.error || "创建用户失败");
       }
-      setForm({ username: "", password: "", name: "", email: "", isAdmin: false });
+      setForm({ username: "", password: "", name: "", email: "", isAdmin: false, quotaTokenLimit: "", quotaRequestLimit: "", quotaPeriod: "monthly" });
       onSuccess();
       onClose();
     } catch (err: unknown) {
@@ -159,6 +177,36 @@ function CreateUserModal({
                 管理员权限
               </label>
             </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Token配额限制</label>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  value={form.quotaTokenLimit}
+                  onChange={(e) => setForm({ ...form, quotaTokenLimit: e.target.value })}
+                  placeholder="0"
+                />
+                <select
+                  value={form.quotaPeriod}
+                  onChange={(e) => setForm({ ...form, quotaPeriod: e.target.value })}
+                  disabled={!form.quotaTokenLimit && !form.quotaRequestLimit}
+                  className={quotaPeriodSelectClass + " disabled:opacity-50"}
+                >
+                  {quotaPeriodOptions.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">请求配额限制</label>
+              <Input
+                type="number"
+                value={form.quotaRequestLimit}
+                onChange={(e) => setForm({ ...form, quotaRequestLimit: e.target.value })}
+                placeholder="0"
+              />
+            </div>
             {error && <p className="text-sm text-error">{error}</p>}
             <div className="flex justify-end space-x-3 pt-2">
               <Button type="button" variant="outline" onClick={onClose}>
@@ -188,7 +236,7 @@ function EditUserModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const [form, setForm] = useState({ name: "", email: "", isAdmin: false });
+  const [form, setForm] = useState({ name: "", email: "", isAdmin: false, quotaTokenLimit: "", quotaRequestLimit: "", quotaPeriod: "monthly" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [mounted, setMounted] = useState(false);
@@ -199,7 +247,14 @@ function EditUserModal({
 
   useEffect(() => {
     if (isOpen && user) {
-      setForm({ name: user.name || "", email: user.email || "", isAdmin: user.isAdmin });
+      setForm({
+        name: user.name || "",
+        email: user.email || "",
+        isAdmin: user.isAdmin,
+        quotaTokenLimit: user.quotaTokenLimit?.toString() ?? "",
+        quotaRequestLimit: user.quotaRequestLimit?.toString() ?? "",
+        quotaPeriod: user.quotaPeriod || "monthly",
+      });
       setError("");
     }
   }, [isOpen, user]);
@@ -219,10 +274,14 @@ function EditUserModal({
     setLoading(true);
     setError("");
     try {
+      const body: Record<string, unknown> = { name: form.name, email: form.email, isAdmin: form.isAdmin };
+      if (form.quotaTokenLimit) body.quotaTokenLimit = Number(form.quotaTokenLimit);
+      if (form.quotaRequestLimit) body.quotaRequestLimit = Number(form.quotaRequestLimit);
+      if (form.quotaTokenLimit || form.quotaRequestLimit) body.quotaPeriod = form.quotaPeriod;
       const res = await fetch(`/api/admin/users/${user.id}`, {
-        method: "PATCH",
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(body),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -281,6 +340,36 @@ function EditUserModal({
               <label htmlFor="editIsAdmin" className="text-sm font-medium">
                 管理员权限
               </label>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Token配额限制</label>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  value={form.quotaTokenLimit}
+                  onChange={(e) => setForm({ ...form, quotaTokenLimit: e.target.value })}
+                  placeholder="0"
+                />
+                <select
+                  value={form.quotaPeriod}
+                  onChange={(e) => setForm({ ...form, quotaPeriod: e.target.value })}
+                  disabled={!form.quotaTokenLimit && !form.quotaRequestLimit}
+                  className={quotaPeriodSelectClass + " disabled:opacity-50"}
+                >
+                  {quotaPeriodOptions.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">请求配额限制</label>
+              <Input
+                type="number"
+                value={form.quotaRequestLimit}
+                onChange={(e) => setForm({ ...form, quotaRequestLimit: e.target.value })}
+                placeholder="0"
+              />
             </div>
             {error && <p className="text-sm text-error">{error}</p>}
             <div className="flex justify-end space-x-3 pt-2">

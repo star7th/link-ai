@@ -24,6 +24,7 @@ interface Token {
   rpmLimit: number | null;
   tpmLimit: number | null;
   quotaTokenLimit: number | null;
+  quotaPeriod: string;
   createdAt: string;
   tokenProviders: TokenProvider[];
 }
@@ -37,8 +38,21 @@ interface CreateTokenForm {
   rpmLimit: string;
   tpmLimit: string;
   quotaTokenLimit: string;
+  quotaPeriod: string;
   providers: { providerId: string; priority: number }[];
 }
+
+const quotaPeriodOptions = [
+  { value: "monthly", label: "按月" },
+  { value: "weekly", label: "按周" },
+  { value: "daily", label: "按天" },
+];
+
+const quotaPeriodLabel = (period: string) =>
+  quotaPeriodOptions.find((o) => o.value === period)?.label || "按月";
+
+const quotaPeriodSelectClass =
+  "h-10 rounded-md border border-primary/20 dark:border-primary/30 bg-light-input dark:bg-dark-input px-3 py-2 text-sm text-light-text-primary dark:text-dark-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30";
 
 interface AvailableProvider {
   id: string;
@@ -60,6 +74,7 @@ function CreateTokenModal({
     rpmLimit: "",
     tpmLimit: "",
     quotaTokenLimit: "",
+    quotaPeriod: "monthly",
     providers: [],
   });
   const [availableProviders, setAvailableProviders] = useState<AvailableProvider[]>([]);
@@ -121,7 +136,10 @@ function CreateTokenModal({
       const body: Record<string, unknown> = { name: form.name };
       if (form.rpmLimit) body.rpmLimit = Number(form.rpmLimit);
       if (form.tpmLimit) body.tpmLimit = Number(form.tpmLimit);
-      if (form.quotaTokenLimit) body.quotaTokenLimit = Number(form.quotaTokenLimit);
+      if (form.quotaTokenLimit) {
+        body.quotaTokenLimit = Number(form.quotaTokenLimit);
+        body.quotaPeriod = form.quotaPeriod;
+      }
       if (form.providers.length > 0) body.providers = form.providers;
       const res = await fetch("/api/user/tokens", {
         method: "POST",
@@ -133,7 +151,7 @@ function CreateTokenModal({
         throw new Error(data.error || "创建令牌失败");
       }
       const data = await res.json();
-      setForm({ name: "", rpmLimit: "", tpmLimit: "", quotaTokenLimit: "", providers: [] });
+      setForm({ name: "", rpmLimit: "", tpmLimit: "", quotaTokenLimit: "", quotaPeriod: "monthly", providers: [] });
       onSuccess();
       if (data.key) {
         setCreatedKey(data.key);
@@ -229,12 +247,24 @@ function CreateTokenModal({
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Token配额限制</label>
-              <Input
-                type="number"
-                value={form.quotaTokenLimit}
-                onChange={(e) => setForm({ ...form, quotaTokenLimit: e.target.value })}
-                placeholder="0"
-              />
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  value={form.quotaTokenLimit}
+                  onChange={(e) => setForm({ ...form, quotaTokenLimit: e.target.value })}
+                  placeholder="0"
+                />
+                <select
+                  value={form.quotaPeriod}
+                  onChange={(e) => setForm({ ...form, quotaPeriod: e.target.value })}
+                  disabled={!form.quotaTokenLimit}
+                  className={quotaPeriodSelectClass + " disabled:opacity-50"}
+                >
+                  {quotaPeriodOptions.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">绑定提供商（可选，不选则默认使用全部可用提供商）</label>
@@ -336,7 +366,7 @@ function EditTokenModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const [form, setForm] = useState({ name: "", rpmLimit: "", tpmLimit: "", status: "", providers: [] as { providerId: string; priority: number }[] });
+  const [form, setForm] = useState({ name: "", rpmLimit: "", tpmLimit: "", quotaTokenLimit: "", quotaPeriod: "monthly", status: "", providers: [] as { providerId: string; priority: number }[] });
   const [availableProviders, setAvailableProviders] = useState<AvailableProvider[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -353,6 +383,8 @@ function EditTokenModal({
         name: token.name,
         rpmLimit: token.rpmLimit?.toString() ?? "",
         tpmLimit: token.tpmLimit?.toString() ?? "",
+        quotaTokenLimit: token.quotaTokenLimit?.toString() ?? "",
+        quotaPeriod: token.quotaPeriod || "monthly",
         status: token.status,
         providers: token.tokenProviders.map((tp, idx) => ({ providerId: String(tp.provider.id), priority: idx + 1 })),
       });
@@ -385,6 +417,10 @@ function EditTokenModal({
       };
       if (form.rpmLimit) body.rpmLimit = Number(form.rpmLimit);
       if (form.tpmLimit) body.tpmLimit = Number(form.tpmLimit);
+      if (form.quotaTokenLimit) {
+        body.quotaTokenLimit = Number(form.quotaTokenLimit);
+        body.quotaPeriod = form.quotaPeriod;
+      }
       body.providers = form.providers.map((p, idx) => ({ providerId: p.providerId, priority: idx + 1 }));
       const res = await fetch(`/api/user/tokens/${token.id}`, {
         method: "PATCH",
@@ -454,6 +490,27 @@ function EditTokenModal({
                 onChange={(e) => setForm({ ...form, tpmLimit: e.target.value })}
                 placeholder="0"
               />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Token配额限制</label>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  value={form.quotaTokenLimit}
+                  onChange={(e) => setForm({ ...form, quotaTokenLimit: e.target.value })}
+                  placeholder="0"
+                />
+                <select
+                  value={form.quotaPeriod}
+                  onChange={(e) => setForm({ ...form, quotaPeriod: e.target.value })}
+                  disabled={!form.quotaTokenLimit}
+                  className={quotaPeriodSelectClass + " disabled:opacity-50"}
+                >
+                  {quotaPeriodOptions.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">绑定提供商（拖动排序调整优先级）</label>
@@ -701,7 +758,7 @@ export default function TokensPage() {
                 {token.quotaTokenLimit && (
                   <div className="flex items-center gap-2 text-sm">
                     <span className="text-muted-foreground">Token配额:</span>
-                    <span>{token.quotaTokenLimit.toLocaleString()}</span>
+                    <span>{token.quotaTokenLimit?.toLocaleString()} / {quotaPeriodLabel(token.quotaPeriod)}</span>
                   </div>
                 )}
                 {token.tokenProviders.length > 0 && (

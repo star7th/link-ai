@@ -42,6 +42,9 @@ export async function GET(request: NextRequest) {
         email: true,
         isAdmin: true,
         status: true,
+        quotaTokenLimit: true,
+        quotaRequestLimit: true,
+        quotaPeriod: true,
         createdAt: true,
         _count: { select: { tokens: true } }
       },
@@ -66,7 +69,7 @@ export async function POST(request: NextRequest) {
   if (authError) return authError;
 
   const body = await request.json();
-  const { username, name, email, password, isAdmin } = body;
+  const { username, name, email, password, isAdmin, quotaTokenLimit, quotaRequestLimit, quotaPeriod } = body;
 
   if (!username || !password) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -76,6 +79,16 @@ export async function POST(request: NextRequest) {
 
   try {
     const user = await createUser({ username, name, email, password, isAdmin: isAdmin || false });
+    if (quotaTokenLimit !== undefined && quotaTokenLimit !== null && quotaTokenLimit !== "" || quotaRequestLimit !== undefined && quotaRequestLimit !== null && quotaRequestLimit !== "" || quotaPeriod) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          ...(quotaTokenLimit && { quotaTokenLimit: Number(quotaTokenLimit) }),
+          ...(quotaRequestLimit && { quotaRequestLimit: Number(quotaRequestLimit) }),
+          ...(quotaPeriod && { quotaPeriod }),
+        },
+      });
+    }
     return NextResponse.json(user, { status: 201 });
   } catch (error: any) {
     if (error.code === 'P2002') {
