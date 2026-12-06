@@ -52,20 +52,37 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          platforms: linux/amd64
           cache-from: type=gha
           cache-to: type=gha,mode=max
           
+  # ARM 版本：跑在 GitHub 原生 arm64 runner 上（公开仓库免费），不再用 QEMU 模拟。
+  # 2026-12-06 实证：QEMU 模拟下 `npm ci` 触发 `qemu: uncaught target signal 4 (Illegal instruction)`。
+  docker-arm:
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      - name: Login to DockerHub
+        uses: docker/login-action@v2
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - name: Extract metadata for ARM Docker
         id: meta-arm
-        if: (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') && github.event_name != 'pull_request'
         uses: docker/metadata-action@v4
         with:
           images: star7th/link-ai
           tags: |
             type=raw,value=arm-latest
-            
+
       - name: Build and push ARM version
-        if: (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') && github.event_name != 'pull_request'
         uses: docker/build-push-action@v4
         with:
           context: .
@@ -75,4 +92,4 @@ jobs:
           tags: ${{ steps.meta-arm.outputs.tags }}
           labels: ${{ steps.meta-arm.outputs.labels }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max 
+          cache-to: type=gha,mode=max
