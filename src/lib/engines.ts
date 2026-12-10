@@ -48,7 +48,7 @@ export async function initializeEngines() {
   console.log('Engines initialized successfully');
 }
 
-// 审计日志定时清理
+// 日志数据定时清理（审计日志 + 健康检查日志 + 登录记录 + 告警发送记录）
 let auditLogCleanupTimer: NodeJS.Timeout | null = null;
 
 function startAuditLogCleanup(): void {
@@ -71,8 +71,32 @@ function startAuditLogCleanup(): void {
       if (result.count > 0) {
         console.log(`审计日志清理: 删除 ${result.count} 条 ${retentionDays} 天前的记录`);
       }
+
+      const healthResult = await prisma.providerHealthLog.deleteMany({
+        where: { createdAt: { lt: cutoff } },
+      });
+
+      if (healthResult.count > 0) {
+        console.log(`健康检查日志清理: 删除 ${healthResult.count} 条 ${retentionDays} 天前的记录`);
+      }
+
+      const loginResult = await prisma.loginRecord.deleteMany({
+        where: { createdAt: { lt: cutoff } },
+      });
+
+      if (loginResult.count > 0) {
+        console.log(`登录记录清理: 删除 ${loginResult.count} 条 ${retentionDays} 天前的记录`);
+      }
+
+      const alertResult = await prisma.alertLog.deleteMany({
+        where: { createdAt: { lt: cutoff } },
+      });
+
+      if (alertResult.count > 0) {
+        console.log(`告警记录清理: 删除 ${alertResult.count} 条 ${retentionDays} 天前的记录`);
+      }
     } catch (error) {
-      console.error('审计日志清理失败:', error);
+      console.error('日志数据清理失败:', error);
     }
   }, 24 * 60 * 60 * 1000);
 }
