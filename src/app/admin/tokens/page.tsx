@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { TokenKeyDialog } from "@/components/token-key-dialog";
 
 interface TokenUser {
   id: number;
@@ -584,6 +585,7 @@ export default function AdminTokensPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingToken, setEditingToken] = useState<Token | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [rotatedKey, setRotatedKey] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<{
     isOpen: boolean;
@@ -655,6 +657,29 @@ export default function AdminTokensPage() {
             body: JSON.stringify({ status: newStatus }),
           });
           if (res.ok) fetchTokens();
+        } catch {
+          // ignore
+        }
+      },
+    });
+  };
+
+  const handleRotate = (token: Token) => {
+    setConfirmDialog({
+      isOpen: true,
+      title: "确认轮换密钥",
+      message: `确定要轮换令牌 "${token.name}" 的密钥吗？旧密钥将立即失效。`,
+      isDestructive: true,
+      onConfirm: async () => {
+        setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+        try {
+          const res = await fetch(`/api/admin/tokens/${token.id}/rotate`, {
+            method: "POST",
+          });
+          if (res.ok) {
+            const data = await res.json();
+            setRotatedKey(data.key);
+          }
         } catch {
           // ignore
         }
@@ -826,6 +851,13 @@ export default function AdminTokensPage() {
                           <Button
                             variant="ghost"
                             size="sm"
+                            onClick={() => handleRotate(token)}
+                          >
+                            轮换密钥
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             onClick={() => handleToggleStatus(token)}
                           >
                             {token.status === "active" ? "禁用" : "启用"}
@@ -902,6 +934,11 @@ export default function AdminTokensPage() {
         isDestructive={confirmDialog.isDestructive}
         onConfirm={confirmDialog.onConfirm}
         onCancel={() => setConfirmDialog((prev) => ({ ...prev, isOpen: false }))}
+      />
+      <TokenKeyDialog
+        isOpen={rotatedKey !== null}
+        apiKey={rotatedKey}
+        onClose={() => setRotatedKey(null)}
       />
 
       <CreateTokenModal

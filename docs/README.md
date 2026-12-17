@@ -25,6 +25,10 @@
 | [database-upgrade-safety](database-upgrade-safety.md) | 数据库版本升级机制与安全规范（**必读**） |
 | [failover-and-circuit-breaker](failover-and-circuit-breaker.md) | 容灾自愈：三态熔断器与故障转移机制 |
 
+## 开发约定
+
+- **管理端功能对齐用户端**：一般用户端（dashboard）有的功能，管理员端（admin）对应列表也必须有，管理员应能代替用户执行相同操作（如令牌的轮换密钥、启禁用、删除等）。特殊情况特殊处理，但默认不允许管理端缺用户端已有的功能入口。
+
 ## 参考
 
 | 文档 | 说明 |

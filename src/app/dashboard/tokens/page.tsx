@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { TokenKeyDialog } from "@/components/token-key-dialog";
 
 interface TokenProvider {
   priority: number;
@@ -599,6 +600,7 @@ export default function TokensPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingToken, setEditingToken] = useState<Token | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [rotatedKey, setRotatedKey] = useState<string | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<{
     isOpen: boolean;
     title: string;
@@ -640,7 +642,7 @@ export default function TokensPage() {
           });
           if (res.ok) {
             const data = await res.json();
-            alert(`新密钥: ${data.key}\n${data.message || ""}\n请妥善保管，此密钥仅显示一次。`);
+            setRotatedKey(data.key);
           }
         } catch {
           // ignore
@@ -849,6 +851,11 @@ export default function TokensPage() {
         isDestructive={confirmDialog.isDestructive}
         onConfirm={confirmDialog.onConfirm}
         onCancel={() => setConfirmDialog((prev) => ({ ...prev, isOpen: false }))}
+      />
+      <TokenKeyDialog
+        isOpen={rotatedKey !== null}
+        apiKey={rotatedKey}
+        onClose={() => setRotatedKey(null)}
       />
     </div>
   );
